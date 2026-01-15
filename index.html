@@ -1,0 +1,2153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Walmart Preorder Launch Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'walmart-blue': '#0071ce',
+                        'walmart-yellow': '#ffc220',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.3s ease-out;
+        }
+        *:focus-visible {
+            outline: 2px solid #0071ce;
+            outline-offset: 2px;
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        .card-collapsed .card-details {
+            display: none;
+        }
+        .chevron {
+            transition: transform 0.3s ease;
+        }
+        .card-expanded .chevron {
+            transform: rotate(180deg);
+        }
+        .section-collapsed .section-content {
+            display: none;
+        }
+        .section-header {
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        .section-header:hover {
+            background-color: #f3f4f6;
+        }
+        .section-chevron {
+            transition: transform 0.3s ease;
+        }
+        .section-expanded .section-chevron {
+            transform: rotate(180deg);
+        }
+        .stat-card {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .stat-card.selected {
+            ring: 3px solid #0071ce;
+            box-shadow: 0 0 0 3px rgba(0, 113, 206, 0.3);
+        }
+        .sbu-card {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .sbu-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .sbu-card.selected {
+            background: #0071ce !important;
+            border-color: #0071ce !important;
+        }
+        .sbu-card.selected p {
+            color: white !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-50 to-gray-100">
+    <!-- Header -->
+    <header class="bg-walmart-blue text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex justify-between items-center flex-wrap gap-4">
+                <div>
+                    <h1 class="text-3xl font-bold">🚀 Walmart Preorder Launch Tracker <span class="text-sm font-normal">(SharePoint Connected)</span></h1>
+                    <p class="text-blue-100 mt-1">Multi-user collaborative launch tracking powered by SharePoint</p>
+                    <p class="text-blue-200 text-xs mt-1" id="lastSyncTime">Last synced: Never</p>
+                </div>
+                <div class="flex gap-3 flex-wrap">
+                    <button
+                        id="toggleFormBtn"
+                        class="px-6 py-3 bg-white text-walmart-blue rounded-md hover:bg-gray-100 transition-colors font-semibold focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-walmart-blue"
+                    >
+                        ➕ Add Launch
+                    </button>
+                    <label
+                        class="px-6 py-3 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors font-semibold cursor-pointer focus-within:outline-none focus-within:ring-2 focus-within:ring-white focus-within:ring-offset-2 focus-within:ring-offset-walmart-blue inline-block"
+                    >
+                        📤 Upload CSV
+                        <input
+                            type="file"
+                            id="csvUpload"
+                            accept=".csv"
+                            onchange="handleCSVUpload(event)"
+                            class="hidden"
+                        />
+                    </label>
+                    <button
+                        onclick="downloadCSVTemplate()"
+                        class="px-6 py-3 bg-purple-600 text-white rounded-md hover:bg-purple-700 transition-colors font-semibold focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-walmart-blue"
+                    >
+                        💾 Download Template
+                    </button>
+                    <button
+                        onclick="exportDataFile()"
+                        class="px-6 py-3 bg-yellow-500 text-gray-900 rounded-md hover:bg-yellow-600 transition-colors font-semibold focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-walmart-blue"
+                        title="Export all data to save to OneDrive"
+                    >
+                        📥 Export Data
+                    </button>
+                    <label
+                        class="px-6 py-3 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition-colors font-semibold cursor-pointer focus-within:outline-none focus-within:ring-2 focus-within:ring-white focus-within:ring-offset-2 focus-within:ring-offset-walmart-blue inline-block"
+                        title="Import data from OneDrive"
+                    >
+                        📤 Import Data
+                        <input
+                            type="file"
+                            id="dataImport"
+                            accept=".json"
+                            onchange="importDataFile(event)"
+                            class="hidden"
+                        />
+                    </label>
+                    <button
+                        id="clearAllBtn"
+                        class="px-6 py-3 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors font-semibold focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-walmart-blue hidden"
+                    >
+                        🗑️ Clear All
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="space-y-8">
+            <!-- Form Section -->
+            <div id="formSection" class="hidden animate-fadeIn">
+                <div class="bg-white rounded-lg shadow-md border border-gray-200 p-6">
+                    <h2 id="formTitle" class="text-2xl font-bold text-gray-900 mb-6">➕ Add New Launch Event</h2>
+                    <form id="preorderForm" class="space-y-4">
+                        <div>
+                            <label for="launchName" class="block text-sm font-semibold text-gray-700 mb-1">
+                                Launch Event Name <span class="text-red-600">*</span>
+                            </label>
+                            <input
+                                type="text"
+                                id="launchName"
+                                required
+                                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue"
+                                placeholder="e.g., iPhone 16 Launch, PS5 Restock Event"
+                            />
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="launchDate" class="block text-sm font-semibold text-gray-700 mb-1">
+                                    Launch Date & Time <span class="text-red-600">*</span>
+                                </label>
+                                <input
+                                    type="datetime-local"
+                                    id="launchDate"
+                                    required
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue"
+                                />
+                                <p class="text-xs text-gray-500 mt-1">When preorders open</p>
+                            </div>
+                            <div>
+                                <label for="releaseDate" class="block text-sm font-semibold text-gray-700 mb-1">
+                                    Release Date <span class="text-red-600">*</span>
+                                </label>
+                                <input
+                                    type="date"
+                                    id="releaseDate"
+                                    required
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue"
+                                />
+                                <p class="text-xs text-gray-500 mt-1">When product ships/releases</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="department" class="block text-sm font-semibold text-gray-700 mb-1">
+                                    Department
+                                </label>
+                                <select
+                                    id="department"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue"
+                                    onchange="updateSBUFromDepartment()"
+                                >
+                                    <option value="">-- Select Department --</option>
+                                    <optgroup label="Food">
+                                        <option value="Confectionery/Candy d1">1 - Confectionery/Candy</option>
+                                        <option value="Service Deli d80">80 - Service Deli</option>
+                                        <option value="Bread d81">81 - Bread</option>
+                                        <option value="Impulse Items d82">82 - Impulse Items</option>
+                                        <option value="Seafood d83">83 - Seafood</option>
+                                        <option value="Dairy d90">90 - Dairy</option>
+                                        <option value="Frozen d91">91 - Frozen</option>
+                                        <option value="Dry Grocery d92">92 - Dry Grocery</option>
+                                        <option value="Meat d93">93 - Meat</option>
+                                        <option value="Produce d94">94 - Produce</option>
+                                        <option value="Dry Grocery d95">95 - Dry Grocery</option>
+                                        <option value="Pre-Pkgd Deli d97">97 - Pre-Pkgd Deli</option>
+                                        <option value="Bakery d98">98 - Bakery</option>
+                                    </optgroup>
+                                    <optgroup label="Consumables">
+                                        <option value="Health and Beauty Aids d2">2 - Health and Beauty Aids</option>
+                                        <option value="Household Paper Goods d4">4 - Household Paper Goods</option>
+                                        <option value="Pet Supplies d8">8 - Pet Supplies</option>
+                                        <option value="Chemicals d13">13 - Chemicals</option>
+                                        <option value="Infant Consumables d28">28 - Infant Consumables</option>
+                                        <option value="Rx d38">38 - Rx</option>
+                                        <option value="Pharmacy OTC d40">40 - Pharmacy OTC</option>
+                                        <option value="Cosmetics d46">46 - Cosmetics</option>
+                                        <option value="Optical Mdse d49">49 - Optical Mdse</option>
+                                        <option value="Optical Svc Inc d50">50 - Optical Svc Inc</option>
+                                    </optgroup>
+                                    <optgroup label="Hardlines">
+                                        <option value="Stationary and Books d3">3 - Stationary and Books</option>
+                                        <option value="Sporting Goods d9">9 - Sporting Goods</option>
+                                        <option value="Automotive d10">10 - Automotive</option>
+                                        <option value="Hardware d11">11 - Hardware</option>
+                                        <option value="Paint d12">12 - Paint</option>
+                                        <option value="Lawn and Garden/Horticulture d16">16 - Lawn and Garden/Horticulture</option>
+                                        <option value="Seasonal d18">18 - Seasonal</option>
+                                        <option value="Celebration/Card Accessories d53">53 - Celebration/Card Accessories</option>
+                                    </optgroup>
+                                    <optgroup label="Home">
+                                        <option value="Housewares and Storage d14">14 - Housewares and Storage</option>
+                                        <option value="Appliances d15">15 - Appliances</option>
+                                        <option value="Home Décor/Home Furnishings d17">17 - Home Décor/Home Furnishings</option>
+                                        <option value="Crafts/Piece Goods d19">19 - Crafts/Piece Goods</option>
+                                        <option value="Kitchen / Bath / Floor Textile d20">20 - Kitchen / Bath / Floor Textile</option>
+                                        <option value="Window Treatment d21">21 - Window Treatment</option>
+                                        <option value="Bedding d22">22 - Bedding</option>
+                                        <option value="Piece Goods d44">44 - Piece Goods</option>
+                                    </optgroup>
+                                    <optgroup label="Fashion">
+                                        <option value="Menswear d23">23 - Menswear</option>
+                                        <option value="Boyswear d24">24 - Boyswear</option>
+                                        <option value="Footwear d25">25 - Footwear</option>
+                                        <option value="Infant and Toddler Apparel d26">26 - Infant and Toddler Apparel</option>
+                                        <option value="Men's Underwear/Family Socks and Hosiery d27">27 - Men's Underwear/Family Socks and Hosiery</option>
+                                        <option value="Ladies Basics and Sleep d29">29 - Ladies Basics and Sleep</option>
+                                        <option value="Foundations d30">30 - Foundations</option>
+                                        <option value="Handbags and Accessories d31">31 - Handbags and Accessories</option>
+                                        <option value="Jewellery d32">32 - Jewellery</option>
+                                        <option value="Girlswear d33">33 - Girlswear</option>
+                                        <option value="Ladieswear d34">34 - Ladieswear</option>
+                                        <option value="Plus Size d35">35 - Plus Size</option>
+                                        <option value="Ladies Outerwear d36">36 - Ladies Outerwear</option>
+                                    </optgroup>
+                                    <optgroup label="ETS">
+                                        <option value="Entertainment/Electronics d5">5 - Entertainment/Electronics</option>
+                                        <option value="Imaging and Batteries/Cameras d6">6 - Imaging and Batteries/Cameras</option>
+                                        <option value="Toys d7">7 - Toys</option>
+                                        <option value="TLE Service Income d37">37 - TLE Service Income</option>
+                                        <option value="Music d55">55 - Music</option>
+                                        <option value="1-Hr Photo Svc Inc d85">58 - 1-Hr Photo Svc Inc</option>
+                                        <option value="Consumer Electronics d72">72 - Consumer Electronics</option>
+                                        <option value="Wireless Mdse d87">87 - Wireless Mdse</option>
+                                    </optgroup>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="category" class="block text-sm font-semibold text-gray-700 mb-1">
+                                    SBU (Auto-filled)
+                                </label>
+                                <input
+                                    type="text"
+                                    id="category"
+                                    readonly
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md bg-gray-50 text-gray-600 cursor-not-allowed"
+                                    placeholder="Auto-filled from department"
+                                />
+                            </div>
+
+                            <div>
+                                <label for="description" class="block text-sm font-semibold text-gray-700 mb-1">
+                                    Merchant
+                                </label>
+                                <input
+                                    type="text"
+                                    id="description"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue"
+                                    placeholder="e.g., Apple, Sony, Samsung"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="owner" class="block text-sm font-semibold text-gray-700 mb-1">
+                                    Owner (Associate)
+                                </label>
+                                <input
+                                    type="text"
+                                    id="owner"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue"
+                                    placeholder="e.g., John Doe"
+                                />
+                            </div>
+
+                            <div>
+                                <label for="support" class="block text-sm font-semibold text-gray-700 mb-1">
+                                    Support Contact
+                                </label>
+                                <input
+                                    type="text"
+                                    id="support"
+                                    class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue"
+                                    placeholder="e.g., Jane Smith, Support Team"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    id="highPriority"
+                                    class="w-5 h-5 text-red-600 border-gray-300 rounded focus:ring-2 focus:ring-red-600"
+                                />
+                                <span class="text-sm font-semibold text-gray-700">
+                                    🚨 Mark as High Priority / Urgent
+                                </span>
+                            </label>
+                        </div>
+
+                        <hr class="my-6">
+
+                        <!-- Items Section -->
+                        <div>
+                            <div class="flex justify-between items-center mb-3">
+                                <label class="block text-sm font-semibold text-gray-700">
+                                    Items in this Launch <span class="text-red-600">*</span>
+                                </label>
+                                <button
+                                    type="button"
+                                    id="addItemBtn"
+                                    class="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-2"
+                                >
+                                    ➕ Add Item
+                                </button>
+                            </div>
+                            <div id="itemsContainer" class="space-y-4">
+                                <!-- Items will be added here dynamically -->
+                            </div>
+                        </div>
+
+                        <div class="flex gap-3 mt-6">
+                            <button
+                                type="submit"
+                                id="submitBtn"
+                                class="flex-1 px-6 py-3 bg-walmart-blue text-white rounded-md hover:bg-blue-700 transition-colors font-semibold focus:outline-none focus:ring-2 focus:ring-walmart-blue focus:ring-offset-2"
+                            >
+                                ➕ Add Launch Event
+                            </button>
+                            <button
+                                type="button"
+                                id="cancelFormBtn"
+                                class="px-6 py-3 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300 transition-colors font-semibold focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2"
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Stats Section -->
+            <div id="statsSection" class="hidden">
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+                    <div class="bg-white rounded-lg shadow p-4 border border-gray-200">
+                        <p class="text-sm font-semibold text-gray-600">Total Launches</p>
+                        <p id="totalCount" class="text-3xl font-bold text-gray-900">0</p>
+                    </div>
+                    <div class="bg-purple-50 rounded-lg shadow p-4 border border-purple-200">
+                        <p class="text-sm font-semibold text-purple-600">Total Items</p>
+                        <p id="totalItemsCount" class="text-3xl font-bold text-purple-900">0</p>
+                    </div>
+                    <div class="stat-card bg-blue-50 rounded-lg shadow p-4 border border-blue-200" onclick="filterByStatus('scheduled')" id="scheduledCard">
+                        <p class="text-sm font-semibold text-blue-600">Scheduled</p>
+                        <p id="scheduledCount" class="text-3xl font-bold text-blue-900">0</p>
+                    </div>
+                    <div class="stat-card bg-green-50 rounded-lg shadow p-4 border border-green-200" onclick="filterByStatus('live')" id="liveCard">
+                        <p class="text-sm font-semibold text-green-600">Live</p>
+                        <p id="liveCount" class="text-3xl font-bold text-green-900">0</p>
+                    </div>
+                    <div class="stat-card bg-gray-50 rounded-lg shadow p-4 border border-gray-200" onclick="filterByStatus('ended')" id="endedCard">
+                        <p class="text-sm font-semibold text-gray-600">Ended</p>
+                        <p id="endedCount" class="text-3xl font-bold text-gray-900">0</p>
+                    </div>
+                </div>
+
+                <!-- SBU Breakdown -->
+                <div id="sbuBreakdown" class="mt-4">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-3">🏢 Launches by SBU</h3>
+                    <div id="sbuStats" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                        <!-- SBU stats will be populated here -->
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Controls Section -->
+            <div id="controlsSection" class="hidden">
+                <div class="bg-white rounded-lg shadow-md border border-gray-200 p-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label for="searchInput" class="block text-sm font-semibold text-gray-700 mb-1">
+                                🔍 Search
+                            </label>
+                            <input
+                                type="text"
+                                id="searchInput"
+                                placeholder="Search by launch name, Item ID, or SBU..."
+                                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue"
+                            />
+                        </div>
+
+                        <div>
+                            <label for="filterSelect" class="block text-sm font-semibold text-gray-700 mb-1">
+                                👤 Filter by Owner/Support
+                            </label>
+                            <select
+                                id="filterSelect"
+                                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue"
+                                onchange="handleOwnerSupportFilter()"
+                            >
+                                <!-- Options will be populated dynamically -->
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="sortSelect" class="block text-sm font-semibold text-gray-700 mb-1">
+                                🔄 Sort by
+                            </label>
+                            <select
+                                id="sortSelect"
+                                class="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue"
+                            >
+                                <option value="date-asc">Launch Date (Earliest First)</option>
+                                <option value="date-desc">Launch Date (Latest First)</option>
+                                <option value="name-asc">Name (A-Z)</option>
+                                <option value="name-desc">Name (Z-A)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Results Info -->
+            <div id="resultsInfo" class="hidden">
+                <p class="text-sm text-gray-600">
+                    Showing <span id="resultCount" class="font-semibold">0</span> of
+                    <span id="totalResultCount" class="font-semibold">0</span> launch events
+                </p>
+            </div>
+
+            <!-- Preorder List -->
+            <div id="preorderList" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="hidden">
+                <!-- Empty state with helpful instructions -->
+                <div id="launches-container"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-gray-200 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <p class="text-center text-gray-600 text-sm">
+                Made with ❤️ by Code Puppy 🐶 | Walmart FY27
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // ============================================
+        // SHAREPOINT CONFIGURATION
+        // ============================================
+        const SHAREPOINT_CONFIG = {
+            siteUrl: 'https://teams.wal-mart.com/sites/Item_Ops_Preorder',
+            listName: 'Preorder Launch Tracker',
+            listItemType: 'SP.Data.Preorder_x0020_Launch_x0020_TrackerListItem'
+        };
+        
+        let isSharePointMode = true; // Set to false to use localStorage fallback
+        
+        // Data Management
+        const STORAGE_KEY = 'walmart-preorder-launches'; // Fallback only
+        const PreorderStatus = {
+            SCHEDULED: 'scheduled',
+            LIVE: 'live',
+            ENDED: 'ended'
+        };
+
+        // Department to SBU Mapping
+        const DEPT_NUM_TO_NAME = {
+            1: "Confectionery/Candy d1",
+            2: "Health and Beauty Aids d2",
+            3: "Stationary and Books d3",
+            4: "Household Paper Goods d4",
+            5: "Entertainment/Electronics d5",
+            6: "Imaging and Batteries/Cameras d6",
+            7: "Toys d7",
+            8: "Pet Supplies d8",
+            9: "Sporting Goods d9",
+            10: "Automotive d10",
+            11: "Hardware d11",
+            12: "Paint d12",
+            13: "Chemicals d13",
+            14: "Housewares and Storage d14",
+            15: "Appliances d15",
+            16: "Lawn and Garden/Horticulture d16",
+            17: "Home Décor/Home Furnishings d17",
+            18: "Seasonal d18",
+            19: "Crafts/Piece Goods d19",
+            20: "Kitchen / Bath / Floor Textile d20",
+            21: "Window Treatment d21",
+            22: "Bedding d22",
+            23: "Menswear d23",
+            24: "Boyswear d24",
+            25: "Footwear d25",
+            26: "Infant and Toddler Apparel d26",
+            27: "Men's Underwear/Family Socks and Hosiery d27",
+            28: "Infant Consumables d28",
+            29: "Ladies Basics and Sleep d29",
+            30: "Foundations d30",
+            31: "Handbags and Accessories d31",
+            32: "Jewellery d32",
+            33: "Girlswear d33",
+            34: "Ladieswear d34",
+            35: "Plus Size d35",
+            36: "Ladies Outerwear d36",
+            37: "TLE Service Income d37",
+            38: "Rx d38",
+            40: "Pharmacy OTC d40",
+            44: "Piece Goods d44",
+            46: "Cosmetics d46",
+            49: "Optical Mdse d49",
+            50: "Optical Svc Inc d50",
+            53: "Celebration/Card Accessories d53",
+            55: "Music d55",
+            58: "1-Hr Photo Svc Inc d85",
+            72: "Consumer Electronics d72",
+            80: "Service Deli d80",
+            81: "Bread d81",
+            82: "Impulse Items d82",
+            83: "Seafood d83",
+            87: "Wireless Mdse d87",
+            90: "Dairy d90",
+            91: "Frozen d91",
+            92: "Dry Grocery d92",
+            93: "Meat d93",
+            94: "Produce d94",
+            95: "Dry Grocery d95",
+            97: "Pre-Pkgd Deli d97",
+            98: "Bakery d98"
+        };
+
+        const DEPARTMENT_MAP = {
+            "Confectionery/Candy d1": { dept_num: 1, sbu: "Food" },
+            "Health and Beauty Aids d2": { dept_num: 2, sbu: "Consumables" },
+            "Stationary and Books d3": { dept_num: 3, sbu: "Hardlines" },
+            "Household Paper Goods d4": { dept_num: 4, sbu: "Consumables" },
+            "Entertainment/Electronics d5": { dept_num: 5, sbu: "ETS" },
+            "Imaging and Batteries/Cameras d6": { dept_num: 6, sbu: "ETS" },
+            "Toys d7": { dept_num: 7, sbu: "ETS" },
+            "Pet Supplies d8": { dept_num: 8, sbu: "Consumables" },
+            "Sporting Goods d9": { dept_num: 9, sbu: "Hardlines" },
+            "Automotive d10": { dept_num: 10, sbu: "Hardlines" },
+            "Hardware d11": { dept_num: 11, sbu: "Hardlines" },
+            "Paint d12": { dept_num: 12, sbu: "Hardlines" },
+            "Chemicals d13": { dept_num: 13, sbu: "Consumables" },
+            "Housewares and Storage d14": { dept_num: 14, sbu: "Home" },
+            "Appliances d15": { dept_num: 15, sbu: "Home" },
+            "Lawn and Garden/Horticulture d16": { dept_num: 16, sbu: "Hardlines" },
+            "Home Décor/Home Furnishings d17": { dept_num: 17, sbu: "Home" },
+            "Seasonal d18": { dept_num: 18, sbu: "Hardlines" },
+            "Crafts/Piece Goods d19": { dept_num: 19, sbu: "Home" },
+            "Kitchen / Bath / Floor Textile d20": { dept_num: 20, sbu: "Home" },
+            "Window Treatment d21": { dept_num: 21, sbu: "Home" },
+            "Bedding d22": { dept_num: 22, sbu: "Home" },
+            "Menswear d23": { dept_num: 23, sbu: "Fashion" },
+            "Boyswear d24": { dept_num: 24, sbu: "Fashion" },
+            "Footwear d25": { dept_num: 25, sbu: "Fashion" },
+            "Infant and Toddler Apparel d26": { dept_num: 26, sbu: "Fashion" },
+            "Men's Underwear/Family Socks and Hosiery d27": { dept_num: 27, sbu: "Fashion" },
+            "Infant Consumables d28": { dept_num: 28, sbu: "Consumables" },
+            "Ladies Basics and Sleep d29": { dept_num: 29, sbu: "Fashion" },
+            "Foundations d30": { dept_num: 30, sbu: "Fashion" },
+            "Handbags and Accessories d31": { dept_num: 31, sbu: "Fashion" },
+            "Jewellery d32": { dept_num: 32, sbu: "Fashion" },
+            "Girlswear d33": { dept_num: 33, sbu: "Fashion" },
+            "Ladieswear d34": { dept_num: 34, sbu: "Fashion" },
+            "Plus Size d35": { dept_num: 35, sbu: "Fashion" },
+            "Ladies Outerwear d36": { dept_num: 36, sbu: "Fashion" },
+            "TLE Service Income d37": { dept_num: 37, sbu: "ETS" },
+            "Rx d38": { dept_num: 38, sbu: "Consumables" },
+            "Pharmacy OTC d40": { dept_num: 40, sbu: "Consumables" },
+            "Piece Goods d44": { dept_num: 44, sbu: "Home" },
+            "Cosmetics d46": { dept_num: 46, sbu: "Consumables" },
+            "Optical Mdse d49": { dept_num: 49, sbu: "Consumables" },
+            "Optical Svc Inc d50": { dept_num: 50, sbu: "Consumables" },
+            "Celebration/Card Accessories d53": { dept_num: 53, sbu: "Hardlines" },
+            "Music d55": { dept_num: 55, sbu: "ETS" },
+            "1-Hr Photo Svc Inc d85": { dept_num: 58, sbu: "ETS" },
+            "Consumer Electronics d72": { dept_num: 72, sbu: "ETS" },
+            "Service Deli d80": { dept_num: 80, sbu: "Food" },
+            "Bread d81": { dept_num: 81, sbu: "Food" },
+            "Impulse Items d82": { dept_num: 82, sbu: "Food" },
+            "Seafood d83": { dept_num: 83, sbu: "Food" },
+            "Wireless Mdse d87": { dept_num: 87, sbu: "ETS" },
+            "Dairy d90": { dept_num: 90, sbu: "Food" },
+            "Frozen d91": { dept_num: 91, sbu: "Food" },
+            "Dry Grocery d92": { dept_num: 92, sbu: "Food" },
+            "Meat d93": { dept_num: 93, sbu: "Food" },
+            "Produce d94": { dept_num: 94, sbu: "Food" },
+            "Dry Grocery d95": { dept_num: 95, sbu: "Food" },
+            "Pre-Pkgd Deli d97": { dept_num: 97, sbu: "Food" },
+            "Bakery d98": { dept_num: 98, sbu: "Food" }
+        };
+
+        let preorders = [];
+        let formVisible = false;
+        let editingId = null;
+        let itemCounter = 0;
+        let selectedSBU = null;
+        let selectedOwner = null;
+        let selectedSupport = null;
+        let selectedStatus = null;
+        let csvData = [];
+
+        // Storage functions
+        function saveToStorage() {
+            console.log('Saving to storage:', preorders.length, 'preorders');
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(preorders));
+            console.log('Saved successfully');
+        }
+
+        function loadFromStorage() {
+            try {
+                const data = localStorage.getItem(STORAGE_KEY);
+                if (!data) return [];
+                
+                const parsed = JSON.parse(data);
+                
+                // Filter to keep only allowed SBUs: Hardlines, ETS, Fashion, Home, Consumables, Food
+                const allowedSBUs = ['Hardlines', 'ETS', 'Fashion', 'Home', 'Consumables', 'Food'];
+                const filtered = parsed.filter(p => {
+                    // Keep entries that have a category matching allowed SBUs (case-insensitive)
+                    if (!p.category) return false;
+                    return allowedSBUs.some(sbu => 
+                        p.category.toLowerCase() === sbu.toLowerCase()
+                    );
+                });
+                
+                // Ensure backward compatibility - add default values for new fields
+                const result = filtered.map(p => ({
+                    ...p,
+                    owner: p.owner || undefined,
+                    support: p.support || undefined,
+                    highPriority: p.highPriority || false,
+                    releaseDate: p.releaseDate || p.launchDate // If no release date, use launch date
+                }));
+                
+                // Save the filtered data back to localStorage to persist the cleanup
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
+                
+                return result;
+            } catch (error) {
+                console.error('Error loading data:', error);
+                return [];
+            }
+        }
+
+        // Status calculation
+        function calculateStatus(launchDate, releaseDate) {
+            const now = new Date();
+            const launch = new Date(launchDate);
+            const release = new Date(releaseDate);
+
+            // If release date has passed, it's ended
+            if (now > release) return PreorderStatus.ENDED;
+            
+            // If launch date has passed but release date hasn't, it's live
+            if (now > launch && now <= release) return PreorderStatus.LIVE;
+            
+            // If launch date hasn't passed yet, it's scheduled
+            return PreorderStatus.SCHEDULED;
+        }
+
+        // Update all statuses
+        function updateStatuses() {
+            let hasChanges = false;
+            preorders = preorders.map(preorder => {
+                const newStatus = calculateStatus(preorder.launchDate, preorder.releaseDate);
+                if (newStatus !== preorder.status) {
+                    hasChanges = true;
+                    return { ...preorder, status: newStatus, updatedAt: new Date().toISOString() };
+                }
+                return preorder;
+            });
+
+            if (hasChanges) {
+                saveToStorage();
+                render();
+            }
+        }
+
+        // Time formatting
+        function formatTimeRemaining(launchDate, releaseDate, status) {
+            const now = new Date();
+            const launch = new Date(launchDate);
+            const release = new Date(releaseDate);
+
+            if (status === PreorderStatus.ENDED) {
+                return 'Released';
+            } else if (status === PreorderStatus.LIVE) {
+                // Show time until release
+                const diff = release - now;
+                const hoursDiff = diff / (1000 * 60 * 60);
+                const days = Math.floor(hoursDiff / 24);
+                const hours = Math.floor(hoursDiff % 24);
+                const minutes = Math.floor((hoursDiff * 60) % 60);
+
+                if (days > 0) {
+                    return `Releases in ${days} day${days !== 1 ? 's' : ''} and ${hours} hour${hours !== 1 ? 's' : ''}`;
+                } else if (hours > 0) {
+                    return `Releases in ${hours} hour${hours !== 1 ? 's' : ''} and ${minutes} minute${minutes !== 1 ? 's' : ''}`;
+                } else {
+                    return `Releases in ${minutes} minute${minutes !== 1 ? 's' : ''}`;
+                }
+            } else {
+                // Show time until launch
+                const diff = launch - now;
+                const hoursDiff = diff / (1000 * 60 * 60);
+                const days = Math.floor(hoursDiff / 24);
+                const hours = Math.floor(hoursDiff % 24);
+                const minutes = Math.floor((hoursDiff * 60) % 60);
+
+                if (days > 0) {
+                    return `Launches in ${days} day${days !== 1 ? 's' : ''} and ${hours} hour${hours !== 1 ? 's' : ''}`;
+                } else if (hours > 0) {
+                    return `Launches in ${hours} hour${hours !== 1 ? 's' : ''} and ${minutes} minute${minutes !== 1 ? 's' : ''}`;
+                } else {
+                    return `Launches in ${minutes} minute${minutes !== 1 ? 's' : ''}`;
+                }
+            }
+        }
+
+        function formatDateTime(isoString) {
+            const date = new Date(isoString);
+            return date.toLocaleString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+                hour12: true
+            });
+        }
+
+        // Item Management in Form
+        function addItemToForm(itemData = null) {
+            const itemId = itemCounter++;
+            const container = document.getElementById('itemsContainer');
+            
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'bg-gray-50 border border-gray-300 rounded-md p-4';
+            itemDiv.dataset.itemId = itemId;
+            itemDiv.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <h4 class="font-semibold text-gray-700">Item #${container.children.length + 1}</h4>
+                    <button
+                        type="button"
+                        onclick="removeItemFromForm(${itemId})"
+                        class="text-red-600 hover:text-red-800 font-semibold text-sm"
+                    >
+                        ❌ Remove
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Item Name *</label>
+                        <input
+                            type="text"
+                            class="item-name w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue text-sm"
+                            placeholder="e.g., iPhone 16 Pro Max 256GB Gold"
+                            value="${itemData?.itemName || ''}"
+                            required
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Item ID *</label>
+                        <input
+                            type="text"
+                            class="item-id w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue text-sm"
+                            placeholder="e.g., 5483297462"
+                            value="${itemData?.itemId || ''}"
+                            required
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Est. Stock</label>
+                        <input
+                            type="number"
+                            class="item-stock w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-walmart-blue text-sm"
+                            placeholder="e.g., 1000"
+                            value="${itemData?.estimatedStock || ''}"
+                            min="0"
+                        />
+                    </div>
+                </div>
+            `;
+            
+            container.appendChild(itemDiv);
+        }
+
+        function removeItemFromForm(itemId) {
+            const itemDiv = document.querySelector(`[data-item-id="${itemId}"]`);
+            if (itemDiv) {
+                itemDiv.remove();
+                // Renumber remaining items
+                const items = document.getElementById('itemsContainer').children;
+                Array.from(items).forEach((item, index) => {
+                    item.querySelector('h4').textContent = `Item #${index + 1}`;
+                });
+            }
+        }
+
+        function getItemsFromForm() {
+            const items = [];
+            const itemDivs = document.getElementById('itemsContainer').children;
+            
+            Array.from(itemDivs).forEach(itemDiv => {
+                const itemName = itemDiv.querySelector('.item-name').value.trim();
+                const itemId = itemDiv.querySelector('.item-id').value.trim();
+                const estimatedStock = itemDiv.querySelector('.item-stock').value;
+                
+                if (itemName && itemId) {
+                    items.push({
+                        itemName,
+                        itemId,
+                        estimatedStock: estimatedStock ? parseInt(estimatedStock) : undefined
+                    });
+                }
+            });
+            
+            return items;
+        }
+
+        function clearItemsForm() {
+            document.getElementById('itemsContainer').innerHTML = '';
+            itemCounter = 0;
+        }
+
+        // Department to SBU auto-fill
+        function updateSBUFromDepartment() {
+            const departmentSelect = document.getElementById('department');
+            const categoryInput = document.getElementById('category');
+            const selectedDept = departmentSelect.value;
+            
+            if (selectedDept && DEPARTMENT_MAP[selectedDept]) {
+                categoryInput.value = DEPARTMENT_MAP[selectedDept].sbu;
+            } else {
+                categoryInput.value = '';
+            }
+        }
+
+        // CSV Upload Handler
+        function handleCSVUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const csv = e.target.result;
+                parseAndImportCSV(csv);
+            };
+            reader.readAsText(file);
+        }
+
+        function parseAndImportCSV(csv) {
+            const lines = csv.split('\n').filter(line => line.trim());
+            if (lines.length < 2) {
+                alert('CSV file is empty or invalid!');
+                return;
+            }
+
+            // Parse header
+            const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+            let imported = 0;
+            let totalItems = 0;
+            let errors = [];
+            
+            // Group rows by launch name - each row is one item
+            const launchGroups = {};
+
+            // Parse data rows (skip header)
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',').map(v => v.trim());
+                if (values.length < headers.length) continue;
+
+                try {
+                    const row = {};
+                    headers.forEach((header, idx) => {
+                        row[header] = values[idx];
+                    });
+
+                    // Map CSV columns to form data
+                    // Each row represents ONE item for a launch
+                    const launchName = row['launch name'] || row['name'] || row['launch event name'];
+                    const launchDate = row['launch date'] || row['launchdate'];
+                    const releaseDate = row['release date'] || row['releasedate'];
+                    const deptInput = row['department'] || row['dept'] || row['dept #'] || row['dept#'];
+                    const merchant = row['merchant'] || row['description'];
+                    const owner = row['owner'];
+                    const support = row['support'];
+                    const highPriority = (row['high priority'] || row['priority'] || '').toLowerCase() === 'true' || row['high priority'] === '1';
+                    
+                    // Item-specific columns
+                    const itemId = row['item id'] || row['itemid'] || row['item'];
+                    const itemName = row['item name'] || row['itemname'] || '';
+                    const estStock = row['est. stock'] || row['est stock'] || row['estimated stock'] || row['stock'] || '';
+
+                    if (!launchName || !launchDate || !releaseDate) {
+                        errors.push(`Row ${i + 1}: Missing required fields (Launch Name, Launch Date, or Release Date)`);
+                        continue;
+                    }
+
+                    // Create unique key for this launch
+                    const launchKey = `${launchName}|${launchDate}|${releaseDate}`;
+                    
+                    // Initialize launch group if it doesn't exist
+                    if (!launchGroups[launchKey]) {
+                        // Get department name and SBU from department number or name
+                        let departmentName = '';
+                        let sbu = '';
+                        
+                        if (deptInput) {
+                            // Check if it's a number (department number)
+                            const deptNum = parseInt(deptInput);
+                            if (!isNaN(deptNum) && DEPT_NUM_TO_NAME[deptNum]) {
+                                // It's a department number - lookup the full name
+                                departmentName = DEPT_NUM_TO_NAME[deptNum];
+                                sbu = DEPARTMENT_MAP[departmentName].sbu;
+                            } else if (DEPARTMENT_MAP[deptInput]) {
+                                // It's a full department name
+                                departmentName = deptInput;
+                                sbu = DEPARTMENT_MAP[deptInput].sbu;
+                            }
+                        }
+                        
+                        launchGroups[launchKey] = {
+                            launchName,
+                            launchDate,
+                            releaseDate,
+                            category: sbu,
+                            department: departmentName,
+                            description: merchant || '',
+                            owner: owner || '',
+                            support: support || '',
+                            highPriority,
+                            items: []
+                        };
+                    }
+                    
+                    // Add item to this launch (if item ID provided)
+                    if (itemId && itemId.trim()) {
+                        const estimatedStock = estStock ? parseInt(estStock) : undefined;
+                        launchGroups[launchKey].items.push({
+                            itemId: itemId.trim(),
+                            itemName: itemName.trim(),
+                            estimatedStock: !isNaN(estimatedStock) ? estimatedStock : undefined
+                        });
+                    }
+                } catch (error) {
+                    errors.push(`Row ${i + 1}: ${error.message}`);
+                }
+            }
+            
+            // Create launch events from grouped data
+            let updated = 0;
+            Object.values(launchGroups).forEach(formData => {
+                // Check if a launch with the same name and date already exists
+                const existingLaunch = preorders.find(p => 
+                    p.launchName === formData.launchName && 
+                    p.launchDate === formData.launchDate
+                );
+                
+                if (existingLaunch) {
+                    // Ask user what to do
+                    const action = confirm(
+                        `Launch "${formData.launchName}" already exists!\n\n` +
+                        `Click OK to UPDATE the existing launch\n` +
+                        `Click Cancel to CREATE a new duplicate launch`
+                    );
+                    
+                    if (action) {
+                        // Update existing launch
+                        updatePreorder(existingLaunch.id, formData);
+                        updated++;
+                    } else {
+                        // Create new launch
+                        addPreorder(formData);
+                        imported++;
+                    }
+                } else {
+                    // No existing launch, create new
+                    addPreorder(formData);
+                    imported++;
+                }
+                
+                totalItems += formData.items.length;
+            });
+
+            // Show results
+            let message = '';
+            if (updated > 0 && imported > 0) {
+                message = `Updated ${updated} launch(es) and created ${imported} new launch(es) with ${totalItems} item(s)!`;
+            } else if (updated > 0) {
+                message = `Successfully updated ${updated} launch event(s) with ${totalItems} item(s)!`;
+            } else {
+                message = `Successfully imported ${imported} launch event(s) with ${totalItems} item(s)!`;
+            }
+            
+            if (errors.length > 0) {
+                message += `\n\nErrors (${errors.length}):\n` + errors.slice(0, 5).join('\n');
+                if (errors.length > 5) {
+                    message += `\n... and ${errors.length - 5} more errors`;
+                }
+            }
+            alert(message);
+
+            // Clear file input
+            event.target.value = '';
+        }
+
+        // Download CSV Template
+        function downloadCSVTemplate() {
+            const csvContent = `Launch Name,Launch Date,Release Date,Department,Merchant,Owner,Support,High Priority,Item ID,Item Name,Est. Stock
+iPhone 16 Pro Launch,2026-02-15T10:00,2026-03-01,72,Apple,John Doe,Jane Smith,true,123456789,iPhone 16 Pro 128GB,5000
+iPhone 16 Pro Launch,2026-02-15T10:00,2026-03-01,72,Apple,John Doe,Jane Smith,true,987654321,iPhone 16 Pro 256GB,3000
+iPhone 16 Pro Launch,2026-02-15T10:00,2026-03-01,72,Apple,John Doe,Jane Smith,true,111222333,iPhone 16 Pro 512GB,2000
+PS5 Restock Event,2026-02-20T08:00,2026-02-25,7,Sony,Mike Johnson,Support Team,false,555666777,PS5 Console,2000
+PS5 Restock Event,2026-02-20T08:00,2026-02-25,7,Sony,Mike Johnson,Support Team,false,444555666,DualSense Controller,3000
+Nike Spring Collection,2026-03-01T12:00,2026-03-15,25,Nike,Sarah Williams,Mary Jones,false,111222333,Nike Air Max 90,1000
+Nike Spring Collection,2026-03-01T12:00,2026-03-15,25,Nike,Sarah Williams,Mary Jones,false,222333444,Nike Pegasus 40,800
+KitchenAid Mixer Launch,2026-03-10T09:00,2026-03-20,15,KitchenAid,Tom Anderson,Support Team,false,333444555,Stand Mixer Red,500
+KitchenAid Mixer Launch,2026-03-10T09:00,2026-03-20,15,KitchenAid,Tom Anderson,Support Team,false,444555666,Stand Mixer Black,300`;
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', 'launch-events-template.csv');
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // ========================================
+        // OneDrive Sync Functions
+        // ========================================
+
+        /**
+         * Export a single launch to CSV file
+         */
+        function exportSingleLaunch(id) {
+            const launch = preorders.find(p => p.id === id);
+            if (!launch) {
+                alert('❌ Launch not found!');
+                return;
+            }
+            
+            // Build CSV content
+            const headers = 'Launch Name,Launch Date,Release Date,Department,Merchant,Owner,Support,High Priority,Item ID,Item Name,Est. Stock';
+            const rows = [];
+            
+            // Format dates
+            const launchDate = launch.launchDate || '';
+            const releaseDate = launch.releaseDate || launch.launchDate || '';
+            
+            // Get department (could be number or name)
+            const dept = launch.department || '';
+            
+            // Escape CSV fields (handle commas and quotes)
+            const escapeCSV = (field) => {
+                if (field === null || field === undefined) return '';
+                const str = String(field);
+                if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+                    return `"${str.replace(/"/g, '""')}"`;
+                }
+                return str;
+            };
+            
+            // If there are items, create one row per item
+            if (launch.items && launch.items.length > 0) {
+                launch.items.forEach(item => {
+                    const row = [
+                        escapeCSV(launch.launchName),
+                        escapeCSV(launchDate),
+                        escapeCSV(releaseDate),
+                        escapeCSV(dept),
+                        escapeCSV(launch.description || ''),
+                        escapeCSV(launch.owner || ''),
+                        escapeCSV(launch.support || ''),
+                        launch.highPriority ? 'true' : 'false',
+                        escapeCSV(item.itemId || ''),
+                        escapeCSV(item.itemName || ''),
+                        escapeCSV(item.estimatedStock || '')
+                    ].join(',');
+                    rows.push(row);
+                });
+            } else {
+                // No items, create one row with launch info only
+                const row = [
+                    escapeCSV(launch.launchName),
+                    escapeCSV(launchDate),
+                    escapeCSV(releaseDate),
+                    escapeCSV(dept),
+                    escapeCSV(launch.description || ''),
+                    escapeCSV(launch.owner || ''),
+                    escapeCSV(launch.support || ''),
+                    launch.highPriority ? 'true' : 'false',
+                    '', // No item ID
+                    '', // No item name
+                    ''  // No stock
+                ].join(',');
+                rows.push(row);
+            }
+            
+            const csvContent = headers + '\n' + rows.join('\n');
+            
+            // Create and download CSV file
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            
+            // Create safe filename from launch name
+            const safeName = launch.launchName
+                .replace(/[^a-z0-9]/gi, '-')
+                .replace(/-+/g, '-')
+                .toLowerCase()
+                .substring(0, 50);
+            const timestamp = new Date().toISOString().slice(0, 10);
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', `launch-${safeName}-${timestamp}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            const itemCount = launch.items ? launch.items.length : 0;
+            alert(`✅ Launch exported to CSV!\n\n"🚀 ${launch.launchName}"\n\n${itemCount} item${itemCount !== 1 ? 's' : ''} included.\n\nUse cases:\n• Open in Excel/Google Sheets\n• Share with anyone\n• Edit and re-import\n• Copy-paste data easily`);
+        }
+
+        /**
+         * Export all data to a JSON file for OneDrive storage
+         */
+        function exportDataFile() {
+            const exportData = {
+                version: '1.0',
+                exportDate: new Date().toISOString(),
+                exportedBy: 'Preorder Tracker OneDrive Sync',
+                launches: preorders
+            };
+            
+            const jsonContent = JSON.stringify(exportData, null, 2);
+            const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5);
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', `preorder-tracker-data-${timestamp}.json`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            updateLastSyncTime();
+            alert('✅ Data exported successfully!\n\nNext steps:\n1. Save this file to your OneDrive folder\n2. Name it: preorder-tracker-data.json\n3. Share the OneDrive folder with your team');
+        }
+
+        /**
+         * Import data from a JSON file
+         */
+        function importDataFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importData = JSON.parse(e.target.result);
+                    
+                    // Check if this is a single launch export
+                    if (importData.exportType === 'single-launch' && importData.launch) {
+                        // Single launch import
+                        const newLaunch = importData.launch;
+                        
+                        // Generate new ID to avoid conflicts
+                        newLaunch.id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
+                        newLaunch.createdAt = new Date().toISOString();
+                        newLaunch.updatedAt = new Date().toISOString();
+                        
+                        preorders.push(newLaunch);
+                        saveToStorage();
+                        render();
+                        updateLastSyncTime();
+                        
+                        const itemCount = newLaunch.items ? newLaunch.items.length : 0;
+                        alert(`✅ Single launch imported!\n\n"🚀 ${newLaunch.launchName}"\n\n${itemCount} item${itemCount !== 1 ? 's' : ''} included.\n${preorders.length} total launches now.`);
+                        
+                        event.target.value = '';
+                        return;
+                    }
+                    
+                    // Validate full data structure
+                    if (!importData.launches || !Array.isArray(importData.launches)) {
+                        throw new Error('Invalid data format');
+                    }
+                    
+                    // Merge strategy: Ask user what to do
+                    const currentCount = preorders.length;
+                    const importCount = importData.launches.length;
+                    
+                    let action = 'merge';
+                    if (currentCount > 0) {
+                        action = confirm(
+                            `You have ${currentCount} launch(es) currently.\n` +
+                            `The file contains ${importCount} launch(es).\n\n` +
+                            `Click OK to MERGE (keep both)\n` +
+                            `Click Cancel to REPLACE (delete current and use file data)`
+                        ) ? 'merge' : 'replace';
+                    }
+                    
+                    if (action === 'replace') {
+                        preorders = importData.launches;
+                    } else {
+                        // Merge: Add launches that don't exist (by ID)
+                        const existingIds = new Set(preorders.map(p => p.id));
+                        const newLaunches = importData.launches.filter(l => !existingIds.has(l.id));
+                        preorders = [...preorders, ...newLaunches];
+                    }
+                    
+                    saveToStorage();
+                    render();
+                    updateLastSyncTime();
+                    
+                    alert(`✅ Data imported successfully!\n\n${importCount} launch(es) from file\n${preorders.length} total launches now`);
+                    
+                    // Clear file input
+                    event.target.value = '';
+                } catch (error) {
+                    console.error('Import error:', error);
+                    alert('❌ Error importing data: ' + error.message + '\n\nPlease make sure you\'re using a valid data file exported from this tracker.');
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        /**
+         * Update last sync time display
+         */
+        function updateLastSyncTime() {
+            const now = new Date();
+            const timeString = now.toLocaleString();
+            const syncElement = document.getElementById('lastSyncTime');
+            if (syncElement) {
+                syncElement.textContent = `Last synced: ${timeString}`;
+            }
+            localStorage.setItem('last-sync-time', now.toISOString());
+        }
+
+        /**
+         * Load last sync time on init
+         */
+        function loadLastSyncTime() {
+            const lastSync = localStorage.getItem('last-sync-time');
+            if (lastSync) {
+                const date = new Date(lastSync);
+                const timeString = date.toLocaleString();
+                const syncElement = document.getElementById('lastSyncTime');
+                if (syncElement) {
+                    syncElement.textContent = `Last synced: ${timeString}`;
+                }
+            }
+        }
+
+        /**
+         * Show message for first-time users with no data
+         */
+        function showFirstTimeUserMessage() {
+            // Check if we've shown this before
+            const hasSeenMessage = localStorage.getItem('has-seen-import-message');
+            if (hasSeenMessage) return;
+            
+            // Show helpful alert
+            setTimeout(() => {
+                const shouldImport = confirm(
+                    '👋 Welcome to the Preorder Tracker!\n\n' +
+                    'You currently have no data.\n\n' +
+                    'If you\'re joining an existing team:\n' +
+                    '1. Look for "preorder-tracker-data.json" in this OneDrive folder\n' +
+                    '2. Click the "📤 Import Data" button (blue button)\n' +
+                    '3. Select the JSON file\n' +
+                    '4. You\'ll see all the team\'s launches!\n\n' +
+                    'If you\'re the first user:\n' +
+                    '- Start adding launches\n' +
+                    '- Click "🗸 Export Data" when done\n' +
+                    '- Share the exported file with your team\n\n' +
+                    'Click OK to open the import dialog now, or Cancel to start fresh.'
+                );
+                
+                if (shouldImport) {
+                    // Trigger file import
+                    document.getElementById('dataImport').click();
+                }
+                
+                // Mark as seen
+                localStorage.setItem('has-seen-import-message', 'true');
+            }, 500);
+        }
+
+        /**
+         * Add visual indicator when no data exists
+         */
+        function showEmptyStateMessage() {
+            const container = document.getElementById('launches-container');
+            if (!container || preorders.length > 0) return;
+            
+            const emptyMessage = document.createElement('div');
+            emptyMessage.className = 'bg-blue-50 border-2 border-blue-200 rounded-lg p-8 text-center max-w-2xl mx-auto mt-8';
+            emptyMessage.innerHTML = `
+                <div class="text-6xl mb-4">📦</div>
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">No Launches Yet</h2>
+                
+                <div class="bg-white rounded-lg p-6 mb-4 text-left">
+                    <h3 class="font-bold text-lg mb-3 text-walmart-blue">🆕 New User?</h3>
+                    <p class="mb-2"><strong>If you're joining a team:</strong></p>
+                    <ol class="list-decimal ml-6 mb-4 space-y-1">
+                        <li>Look for <code class="bg-gray-100 px-2 py-1 rounded">preorder-tracker-data.json</code> in this folder</li>
+                        <li>Click the <strong class="text-blue-600">📤 Import Data</strong> button above</li>
+                        <li>Select the JSON file</li>
+                        <li>See all the team's launches!</li>
+                    </ol>
+                    
+                    <p class="mb-2"><strong>If you're the first user:</strong></p>
+                    <ol class="list-decimal ml-6 space-y-1">
+                        <li>Click <strong>➕ Add Launch</strong> to create your first launch</li>
+                        <li>When done, click <strong class="text-yellow-600">🗸 Export Data</strong></li>
+                        <li>Save the file in this OneDrive folder</li>
+                        <li>Share the folder with your team</li>
+                    </ol>
+                </div>
+                
+                <div class="flex gap-4 justify-center">
+                    <button
+                        onclick="document.getElementById('dataImport').click()"
+                        class="px-6 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-semibold"
+                    >
+                        📤 Import Team Data
+                    </button>
+                    <button
+                        onclick="document.getElementById('toggleFormBtn').click(); this.parentElement.parentElement.remove();"
+                        class="px-6 py-3 bg-walmart-blue text-white rounded-md hover:bg-blue-700 font-semibold"
+                    >
+                        ➕ Create First Launch
+                    </button>
+                </div>
+            `;
+            
+            container.appendChild(emptyMessage);
+        }
+
+        // CRUD operations
+        function addPreorder(formData) {
+            const now = new Date().toISOString();
+            const newPreorder = {
+                id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
+                ...formData,
+                status: calculateStatus(formData.launchDate, formData.releaseDate),
+                createdAt: now,
+                updatedAt: now
+            };
+
+            preorders.push(newPreorder);
+            saveToStorage();
+            render();
+        }
+
+        function deletePreorder(id) {
+            if (confirm('Are you sure you want to delete this launch event?')) {
+                preorders = preorders.filter(p => p.id !== id);
+                saveToStorage();
+                render();
+            }
+        }
+
+        function updatePreorder(id, formData) {
+            preorders = preorders.map(p => {
+                if (p.id === id) {
+                    return {
+                        ...p,
+                        ...formData,
+                        id: p.id, // Ensure ID is preserved
+                        createdAt: p.createdAt, // Preserve creation timestamp
+                        status: calculateStatus(formData.launchDate, formData.releaseDate),
+                        updatedAt: new Date().toISOString()
+                    };
+                }
+                return p;
+            });
+            console.log('Updated preorder:', preorders.find(p => p.id === id));
+            saveToStorage();
+            render();
+        }
+
+        function editPreorder(id) {
+            const preorder = preorders.find(p => p.id === id);
+            if (!preorder) return;
+
+            editingId = id;
+            formVisible = true;
+
+            // Populate form
+            document.getElementById('launchName').value = preorder.launchName;
+            document.getElementById('launchDate').value = preorder.launchDate;
+            document.getElementById('releaseDate').value = preorder.releaseDate || '';
+            document.getElementById('department').value = preorder.department || '';
+            document.getElementById('category').value = preorder.category || '';
+            document.getElementById('description').value = preorder.description || '';
+            document.getElementById('owner').value = preorder.owner || '';
+            document.getElementById('support').value = preorder.support || '';
+            document.getElementById('highPriority').checked = preorder.highPriority || false;
+
+            // Clear and repopulate items
+            clearItemsForm();
+            if (preorder.items && preorder.items.length > 0) {
+                preorder.items.forEach(item => addItemToForm(item));
+            } else {
+                addItemToForm(); // Add at least one empty item
+            }
+
+            // Update UI
+            const formSection = document.getElementById('formSection');
+            const toggleBtn = document.getElementById('toggleFormBtn');
+            const formTitle = document.getElementById('formTitle');
+            const submitBtn = document.getElementById('submitBtn');
+
+            formSection.classList.remove('hidden');
+            toggleBtn.textContent = '❌ Cancel';
+            formTitle.textContent = '✏️ Edit Launch Event';
+            submitBtn.textContent = '💾 Save Changes';
+
+            // Scroll to form
+            formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function clearAllPreorders() {
+            if (confirm(`Are you sure you want to delete all ${preorders.length} launch events? This action cannot be undone.`)) {
+                preorders = [];
+                saveToStorage();
+                render();
+            }
+        }
+
+        // Filter by SBU
+        function filterBySBU(sbu) {
+            selectedSBU = sbu;
+            selectedStatus = null;  // Clear other filters
+            document.getElementById('filterSelect').value = 'all';
+            render();
+        }
+
+        // Filter by Status
+        function filterByStatus(status) {
+            selectedStatus = status;
+            selectedSBU = null;  // Clear other filters
+            selectedOwner = null;
+            selectedSupport = null;
+            document.getElementById('filterSelect').value = 'all';
+            render();
+        }
+
+        // Handle Owner/Support filter from dropdown
+        function handleOwnerSupportFilter() {
+            const value = document.getElementById('filterSelect').value;
+            
+            if (value === 'all') {
+                selectedOwner = null;
+                selectedSupport = null;
+            } else if (value.startsWith('owner:')) {
+                selectedOwner = value.substring(6);
+                selectedSupport = null;
+                selectedSBU = null;
+                selectedStatus = null;
+            } else if (value.startsWith('support:')) {
+                selectedSupport = value.substring(8);
+                selectedOwner = null;
+                selectedSBU = null;
+                selectedStatus = null;
+            }
+            
+            render();
+        }
+
+        // Filtering and sorting
+        function getFilteredAndSortedPreorders() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const filterBy = document.getElementById('filterSelect').value;
+            const sortBy = document.getElementById('sortSelect').value;
+
+            let result = [...preorders];
+
+            // Filter by SBU
+            if (selectedSBU) {
+                result = result.filter(p => p.category === selectedSBU);
+            }
+
+            // Filter by Status (from stat cards)
+            if (selectedStatus) {
+                result = result.filter(p => p.status === selectedStatus);
+            }
+
+            // Filter by Owner
+            if (selectedOwner) {
+                result = result.filter(p => p.owner === selectedOwner);
+            }
+
+            // Filter by Support
+            if (selectedSupport) {
+                result = result.filter(p => p.support === selectedSupport);
+            }
+
+            // Filter by search term
+            if (searchTerm) {
+                result = result.filter(p => {
+                    // Search in launch name, SBU, merchant
+                    const matchesLaunch = p.launchName.toLowerCase().includes(searchTerm) ||
+                        (p.category && p.category.toLowerCase().includes(searchTerm)) ||
+                        (p.description && p.description.toLowerCase().includes(searchTerm));
+                    
+                    // Search in items (Item ID or item name)
+                    const matchesItems = p.items && p.items.some(item => 
+                        item.itemId.toLowerCase().includes(searchTerm) ||
+                        item.itemName.toLowerCase().includes(searchTerm)
+                    );
+                    
+                    return matchesLaunch || matchesItems;
+                });
+            }
+
+            // Sort - High priority always first
+            result.sort((a, b) => {
+                // High priority items always come first
+                if (a.highPriority && !b.highPriority) return -1;
+                if (!a.highPriority && b.highPriority) return 1;
+                
+                // Then sort by selected criteria
+                switch (sortBy) {
+                    case 'date-asc':
+                        return new Date(a.launchDate) - new Date(b.launchDate);
+                    case 'date-desc':
+                        return new Date(b.launchDate) - new Date(a.launchDate);
+                    case 'name-asc':
+                        return a.launchName.localeCompare(b.launchName);
+                    case 'name-desc':
+                        return b.launchName.localeCompare(a.launchName);
+                    default:
+                        return 0;
+                }
+            });
+
+            return result;
+        }
+
+        // Toggle card expansion
+        function toggleCard(cardElement) {
+            cardElement.classList.toggle('card-collapsed');
+            cardElement.classList.toggle('card-expanded');
+        }
+
+        // Toggle section expansion
+        function toggleSection(sectionId) {
+            const section = document.getElementById(sectionId);
+            section.classList.toggle('section-collapsed');
+            section.classList.toggle('section-expanded');
+        }
+
+        // Rendering
+        function renderPreorderCard(preorder) {
+            const statusBadge = {
+                scheduled: { class: 'bg-blue-100 text-blue-800 border-blue-300', label: '📅 Scheduled' },
+                live: { class: 'bg-green-100 text-green-800 border-green-300', label: '🟢 Live' },
+                ended: { class: 'bg-gray-100 text-gray-800 border-gray-300', label: '⏹️ Ended' }
+            }[preorder.status];
+
+            const timeRemaining = formatTimeRemaining(preorder.launchDate, preorder.releaseDate, preorder.status);
+            const itemCount = preorder.items ? preorder.items.length : 0;
+            const totalStock = preorder.items ? preorder.items.reduce((sum, item) => sum + (item.estimatedStock || 0), 0) : 0;
+
+            let timerSection = '';
+            if (preorder.status === PreorderStatus.SCHEDULED) {
+                timerSection = `
+                    <div class="bg-blue-50 border border-blue-200 rounded-md p-3 mb-4">
+                        <p class="text-sm font-medium text-blue-900">⏱️ ${timeRemaining}</p>
+                    </div>
+                `;
+            } else if (preorder.status === PreorderStatus.LIVE) {
+                timerSection = `
+                    <div class="bg-green-50 border border-green-200 rounded-md p-3 mb-4 animate-pulse">
+                        <p class="text-sm font-medium text-green-900">🔥 ${timeRemaining}</p>
+                    </div>
+                `;
+            }
+
+            // Render items list
+            let itemsList = '';
+            if (preorder.items && preorder.items.length > 0) {
+                itemsList = `
+                    <div class="bg-gray-50 border border-gray-200 rounded-md p-4 mb-4">
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="font-semibold text-gray-700">📦 Items (${itemCount})</h4>
+                            ${totalStock > 0 ? `<span class="text-sm font-semibold text-gray-600">Total Stock: ${totalStock.toLocaleString()}</span>` : ''}
+                        </div>
+                        <div class="space-y-2">
+                            ${preorder.items.map(item => `
+                                <div class="bg-white rounded border border-gray-200 p-3">
+                                    <div class="flex justify-between items-start">
+                                        <div class="flex-1">
+                                            <a href="https://www.walmart.com/ip/${item.itemId}" target="_blank" rel="noopener noreferrer" class="text-lg font-bold text-walmart-blue hover:text-blue-800 hover:underline" onclick="event.stopPropagation()">
+                                                ${item.itemId} 🔗
+                                            </a>
+                                            <p class="text-sm text-gray-600">${item.itemName}</p>
+                                        </div>
+                                        ${item.estimatedStock ? `<span class="text-sm font-semibold text-gray-700">${item.estimatedStock.toLocaleString()} units</span>` : ''}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="bg-white rounded-lg shadow-md border border-gray-200 p-6 hover:shadow-lg transition-shadow card-collapsed cursor-pointer" onclick="toggleCard(this)" data-id="${preorder.id}">
+                    <!-- Collapsed Header (Always Visible) -->
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-xl font-bold text-gray-900">${preorder.launchName}</h3>
+                                <svg class="chevron w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                </svg>
+                            </div>
+                            <div class="flex items-center gap-3 mt-1 flex-wrap">
+                                ${preorder.category ? `<p class="text-sm font-semibold text-walmart-blue">🏢 ${preorder.category}</p>` : ''}
+                                ${preorder.description ? `<p class="text-sm text-gray-600">🏪 ${preorder.description}</p>` : ''}
+                                ${preorder.owner ? `<p class="text-sm text-gray-600">👤 ${preorder.owner}</p>` : ''}
+                                <p class="text-sm font-semibold text-gray-600">📦 ${itemCount} item${itemCount !== 1 ? 's' : ''}</p>
+                                ${totalStock > 0 ? `<p class="text-sm text-gray-600">${totalStock.toLocaleString()} units</p>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-end gap-2">
+                            ${preorder.highPriority ? '<span class="inline-flex items-center px-3 py-1 rounded-md text-sm font-bold bg-red-600 text-white border-2 border-red-700 shadow-lg">🚨 HIGH PRIORITY</span>' : ''}
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium border ${statusBadge.class}" role="status">
+                                ${statusBadge.label}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Expanded Details (Hidden when collapsed) -->
+                    <div class="card-details">
+                        <hr class="my-4">
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            ${preorder.description ? `
+                                <div>
+                                    <span class="text-sm font-semibold text-gray-700">🏪 Merchant: </span>
+                                    <span class="text-sm text-gray-900">${preorder.description}</span>
+                                </div>
+                            ` : ''}
+                            ${preorder.owner ? `
+                                <div>
+                                    <span class="text-sm font-semibold text-gray-700">👤 Owner: </span>
+                                    <span class="text-sm text-gray-900">${preorder.owner}</span>
+                                </div>
+                            ` : ''}
+                            ${preorder.support ? `
+                                <div>
+                                    <span class="text-sm font-semibold text-gray-700">🔧 Support: </span>
+                                    <span class="text-sm text-gray-900">${preorder.support}</span>
+                                </div>
+                            ` : ''}
+                        </div>
+
+                        <div class="mb-4 space-y-2">
+                            <div class="flex items-center text-sm">
+                                <span class="font-semibold text-gray-700 w-32">🚀 Launch Date:</span>
+                                <span class="text-gray-900">${formatDateTime(preorder.launchDate)}</span>
+                            </div>
+                            <div class="flex items-center text-sm">
+                                <span class="font-semibold text-gray-700 w-32">📦 Release Date:</span>
+                                <span class="text-gray-900">${new Date(preorder.releaseDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                            </div>
+                        </div>
+
+                        ${timerSection}
+                        ${itemsList}
+
+                        <div class="flex gap-2 pt-4 border-t border-gray-200">
+                            <button
+                                onclick="event.stopPropagation(); exportSingleLaunch('${preorder.id}')"
+                                class="flex-1 px-4 py-2 bg-yellow-500 text-gray-900 rounded-md hover:bg-yellow-600 transition-colors font-medium focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:ring-offset-2"
+                                aria-label="Export ${preorder.launchName}"
+                                title="Export this launch to a JSON file"
+                            >
+                                📥 Export
+                            </button>
+                            <button
+                                onclick="event.stopPropagation(); editPreorder('${preorder.id}')"
+                                class="flex-1 px-4 py-2 bg-walmart-blue text-white rounded-md hover:bg-blue-700 transition-colors font-medium focus:outline-none focus:ring-2 focus:ring-walmart-blue focus:ring-offset-2"
+                                aria-label="Edit ${preorder.launchName}"
+                            >
+                                ✏️ Edit
+                            </button>
+                            <button
+                                onclick="event.stopPropagation(); deletePreorder('${preorder.id}')"
+                                class="flex-1 px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors font-medium focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2"
+                                aria-label="Delete ${preorder.launchName}"
+                            >
+                                🗑️ Delete
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function render() {
+            console.log('Rendering with', preorders.length, 'preorders');
+            const filteredPreorders = getFilteredAndSortedPreorders();
+            console.log('Filtered to', filteredPreorders.length, 'preorders');
+            const preorderListEl = document.getElementById('preorderList');
+            const emptyStateEl = document.getElementById('emptyState');
+            const statsSection = document.getElementById('statsSection');
+            const controlsSection = document.getElementById('controlsSection');
+            const resultsInfo = document.getElementById('resultsInfo');
+            const clearAllBtn = document.getElementById('clearAllBtn');
+
+            // Update stats
+            const totalItems = preorders.reduce((sum, p) => sum + (p.items ? p.items.length : 0), 0);
+            const stats = {
+                total: preorders.length,
+                totalItems: totalItems,
+                scheduled: preorders.filter(p => p.status === PreorderStatus.SCHEDULED).length,
+                live: preorders.filter(p => p.status === PreorderStatus.LIVE).length,
+                ended: preorders.filter(p => p.status === PreorderStatus.ENDED).length
+            };
+
+            document.getElementById('totalCount').textContent = stats.total;
+            document.getElementById('totalItemsCount').textContent = stats.totalItems;
+            document.getElementById('scheduledCount').textContent = stats.scheduled;
+            document.getElementById('liveCount').textContent = stats.live;
+            document.getElementById('endedCount').textContent = stats.ended;
+
+            // Calculate SBU breakdown
+            const sbuCounts = {};
+            preorders.forEach(p => {
+                if (p.category) {
+                    sbuCounts[p.category] = (sbuCounts[p.category] || 0) + 1;
+                }
+            });
+
+            // Populate Owner/Support filter dropdown
+            const ownerCounts = {};
+            const supportCounts = {};
+            preorders.forEach(p => {
+                if (p.owner) {
+                    ownerCounts[p.owner] = (ownerCounts[p.owner] || 0) + 1;
+                }
+                if (p.support) {
+                    supportCounts[p.support] = (supportCounts[p.support] || 0) + 1;
+                }
+            });
+
+            const filterSelect = document.getElementById('filterSelect');
+            let filterOptions = '<option value="all">All</option>';
+            
+            if (Object.keys(ownerCounts).length > 0) {
+                filterOptions += '<optgroup label="👤 Owners">';
+                Object.keys(ownerCounts).sort().forEach(owner => {
+                    const selected = selectedOwner === owner ? 'selected' : '';
+                    filterOptions += `<option value="owner:${owner}" ${selected}>${owner} (${ownerCounts[owner]})</option>`;
+                });
+                filterOptions += '</optgroup>';
+            }
+            
+            if (Object.keys(supportCounts).length > 0) {
+                filterOptions += '<optgroup label="🔧 Support">';
+                Object.keys(supportCounts).sort().forEach(support => {
+                    const selected = selectedSupport === support ? 'selected' : '';
+                    filterOptions += `<option value="support:${support}" ${selected}>${support} (${supportCounts[support]})</option>`;
+                });
+                filterOptions += '</optgroup>';
+            }
+            
+            filterSelect.innerHTML = filterOptions;
+
+            // Update status card selection
+            document.getElementById('scheduledCard').classList.toggle('selected', selectedStatus === 'scheduled');
+            document.getElementById('liveCard').classList.toggle('selected', selectedStatus === 'live');
+            document.getElementById('endedCard').classList.toggle('selected', selectedStatus === 'ended');
+
+            // Render SBU stats
+            const sbuStatsEl = document.getElementById('sbuStats');
+            if (Object.keys(sbuCounts).length > 0) {
+                const allButton = `
+                    <div class="sbu-card ${!selectedSBU && !selectedOwner && !selectedSupport && !selectedStatus ? 'selected' : 'bg-gray-100'} rounded-lg border ${!selectedSBU && !selectedOwner && !selectedSupport && !selectedStatus ? '' : 'border-gray-300'} p-3" onclick="filterBySBU(null)">
+                        <p class="text-xs font-semibold ${!selectedSBU && !selectedOwner && !selectedSupport && !selectedStatus ? 'text-white' : 'text-gray-700'} uppercase">ALL SBUs</p>
+                        <p class="text-2xl font-bold ${!selectedSBU && !selectedOwner && !selectedSupport && !selectedStatus ? 'text-white' : 'text-gray-900'}">${preorders.length}</p>
+                    </div>
+                `;
+                
+                const sbuCards = Object.entries(sbuCounts)
+                    .sort((a, b) => b[1] - a[1]) // Sort by count descending
+                    .map(([sbu, count]) => `
+                        <div class="sbu-card ${selectedSBU === sbu ? 'selected' : 'bg-walmart-blue bg-opacity-10'} rounded-lg border ${selectedSBU === sbu ? '' : 'border-walmart-blue border-opacity-30'} p-3" onclick="filterBySBU('${sbu}')">
+                            <p class="text-xs font-semibold ${selectedSBU === sbu ? 'text-white' : 'text-walmart-blue'} uppercase truncate" title="${sbu}">${sbu}</p>
+                            <p class="text-2xl font-bold ${selectedSBU === sbu ? 'text-white' : 'text-gray-900'}">${count}</p>
+                        </div>
+                    `).join('');
+                
+                sbuStatsEl.innerHTML = allButton + sbuCards;
+            } else {
+                sbuStatsEl.innerHTML = '<p class="text-sm text-gray-500 col-span-full">No SBU data available</p>';
+            }
+
+            // Filter dropdown is now populated earlier with owner/support data
+
+            // Show/hide sections
+            if (preorders.length === 0) {
+                statsSection.classList.add('hidden');
+                controlsSection.classList.add('hidden');
+                resultsInfo.classList.add('hidden');
+                preorderListEl.classList.add('hidden');
+                emptyStateEl.classList.remove('hidden');
+                clearAllBtn.classList.add('hidden');
+                
+                // Show helpful empty state message
+                setTimeout(() => showEmptyStateMessage(), 100);
+            } else {
+                statsSection.classList.remove('hidden');
+                controlsSection.classList.remove('hidden');
+                resultsInfo.classList.remove('hidden');
+                emptyStateEl.classList.add('hidden');
+                clearAllBtn.classList.remove('hidden');
+
+                // Update results info
+                document.getElementById('resultCount').textContent = filteredPreorders.length;
+                document.getElementById('totalResultCount').textContent = preorders.length;
+
+                // Render preorder cards
+                if (filteredPreorders.length === 0) {
+                    preorderListEl.classList.add('hidden');
+                    preorderListEl.innerHTML = '';
+                    emptyStateEl.classList.remove('hidden');
+                    emptyStateEl.innerHTML = `
+                        <p class="text-gray-600 text-lg">🔍 No matching results</p>
+                        <p class="text-gray-500 text-sm mt-2">Try adjusting your filters or search term</p>
+                    `;
+                } else {
+                    preorderListEl.classList.remove('hidden');
+                    preorderListEl.innerHTML = filteredPreorders.map(renderPreorderCard).join('');
+                }
+            }
+        }
+
+        // Event handlers
+        function toggleForm() {
+            formVisible = !formVisible;
+            editingId = null;
+            const formSection = document.getElementById('formSection');
+            const toggleBtn = document.getElementById('toggleFormBtn');
+            const formTitle = document.getElementById('formTitle');
+            const submitBtn = document.getElementById('submitBtn');
+
+            if (formVisible) {
+                formSection.classList.remove('hidden');
+                toggleBtn.textContent = '❌ Cancel';
+                formTitle.textContent = '➕ Add New Launch Event';
+                submitBtn.textContent = '➕ Add Launch Event';
+                document.getElementById('preorderForm').reset();
+                clearItemsForm();
+                addItemToForm(); // Add one empty item by default
+            } else {
+                formSection.classList.add('hidden');
+                toggleBtn.textContent = '➕ Add Launch';
+                formTitle.textContent = '➕ Add New Launch Event';
+                submitBtn.textContent = '➕ Add Launch Event';
+                clearItemsForm();
+            }
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+
+            const items = getItemsFromForm();
+            
+            if (items.length === 0) {
+                alert('Please add at least one item to this launch event.');
+                return;
+            }
+
+            const formData = {
+                launchName: document.getElementById('launchName').value,
+                launchDate: document.getElementById('launchDate').value,
+                releaseDate: document.getElementById('releaseDate').value,
+                department: document.getElementById('department').value || undefined,
+                category: document.getElementById('category').value || undefined,
+                description: document.getElementById('description').value || undefined,
+                owner: document.getElementById('owner').value || undefined,
+                support: document.getElementById('support').value || undefined,
+                highPriority: document.getElementById('highPriority').checked || false,
+                items: items
+            };
+
+            console.log('Form submitted with data:', formData);
+            console.log('Editing ID:', editingId);
+
+            if (editingId) {
+                console.log('Updating existing preorder:', editingId);
+                updatePreorder(editingId, formData);
+            } else {
+                console.log('Adding new preorder');
+                addPreorder(formData);
+            }
+            
+            toggleForm();
+        }
+
+        // CSV Import Functions
+        function parseCSV(text) {
+            const lines = text.trim().split('\n');
+            const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+            
+            return lines.slice(1).filter(line => line.trim()).map(line => {
+                // Handle CSV values that might contain commas within quotes
+                const regex = /,(?=(?:(?:[^"]*"){2})*[^"]*$)/;
+                const values = line.split(regex).map(v => v.trim().replace(/^"|"$/g, ''));
+                const obj = {};
+                headers.forEach((header, index) => {
+                    obj[header] = values[index] || '';
+                });
+                return obj;
+            });
+        }
+
+        function showImportPreview(data) {
+            csvData = data;
+            document.getElementById('csvPreview').classList.remove('hidden');
+            
+            const tbody = document.getElementById('csvTableBody');
+            tbody.innerHTML = data.map((row, index) => `
+                <tr class="hover:bg-gray-50">
+                    <td class="px-4 py-3">
+                        <input type="checkbox" class="csv-row-checkbox w-4 h-4" data-index="${index}" checked>
+                    </td>
+                    <td class="px-4 py-3 text-sm text-gray-900">${row.PROD_NM || 'N/A'}</td>
+                    <td class="px-4 py-3 text-sm text-walmart-blue font-mono">${row.CATLG_ITEM_ID || 'N/A'}</td>
+                    <td class="px-4 py-3 text-sm text-gray-900">${row.ST_DT || 'N/A'}</td>
+                    <td class="px-4 py-3 text-sm text-gray-900">${row.PRIMARY_SI_WIN || row.ITEM_NBR || 'N/A'}</td>
+                    <td class="px-4 py-3 text-sm text-gray-900">${row.DEPT_NBR || 'N/A'}</td>
+                    <td class="px-4 py-3 text-sm text-gray-900">${row.DEPT_SUBCATG_MGR_NM || 'N/A'}</td>
+                </tr>
+            `).join('');
+        }
+
+        function importSelectedItems() {
+            console.log('Import button clicked');
+            
+            const checkboxes = document.querySelectorAll('.csv-row-checkbox:checked');
+            console.log('Found checkboxes:', checkboxes.length);
+            
+            const selectedIndices = Array.from(checkboxes).map(cb => parseInt(cb.dataset.index));
+            console.log('Selected indices:', selectedIndices);
+            
+            const selectedItems = selectedIndices.map(i => csvData[i]);
+            console.log('Selected items:', selectedItems.length);
+            
+            if (selectedItems.length === 0) {
+                alert('⚠️ Please select at least one item to import.');
+                return;
+            }
+
+            // Show confirmation
+            const confirmMsg = `You are about to import ${selectedItems.length} items. Continue?`;
+            if (!confirm(confirmMsg)) {
+                return;
+            }
+
+            try {
+                // Group items by Launch Date and Merchant
+                const groups = {};
+                selectedItems.forEach(item => {
+                    const key = `${item.ST_DT}_${item.DEPT_SUBCATG_MGR_NM || 'Unknown'}`;
+                    if (!groups[key]) {
+                        groups[key] = {
+                            launchDate: item.ST_DT,
+                            merchant: item.DEPT_SUBCATG_MGR_NM || 'Unknown Merchant',
+                            dept: item.DEPT_NBR || 'Unknown',
+                            items: []
+                        };
+                    }
+                    groups[key].items.push(item);
+                });
+
+                console.log('Created groups:', Object.keys(groups).length);
+
+                // Create launch events
+                let importCount = 0;
+                Object.values(groups).forEach(group => {
+                    const launchName = `${group.merchant} - Preorder Launch ${group.launchDate}`;
+                    const items = group.items.map(item => ({
+                        itemId: item.CATLG_ITEM_ID,
+                        itemName: item.PROD_NM || 'Unknown Product',
+                        stock: 0 // Default, can be updated later
+                    }));
+
+                    const newPreorder = {
+                        id: Date.now() + importCount + Math.floor(Math.random() * 1000),
+                        launchName: launchName,
+                        launchDate: group.launchDate + 'T09:00', // Default 9 AM launch
+                        releaseDate: group.launchDate + 'T09:00',
+                        category: `Dept ${group.dept}`,
+                        description: group.merchant,
+                        owner: undefined,
+                        support: undefined,
+                        highPriority: false,
+                        items: items
+                    };
+
+                    preorders.push(newPreorder);
+                    importCount++;
+                    console.log('Created launch:', launchName, 'with', items.length, 'items');
+                });
+
+                console.log('Total launches created:', importCount);
+                console.log('Total preorders now:', preorders.length);
+
+                saveToStorage();
+                console.log('Saved to storage');
+                
+                render();
+                console.log('Rendered');
+
+                // Show success message BEFORE closing
+                alert(`✅ Successfully imported ${selectedItems.length} items into ${importCount} launch event(s)!\n\nCheck the tracker below!`);
+
+                // Close import section AFTER confirmation
+                document.getElementById('importSection').classList.add('hidden');
+                document.getElementById('csvPreview').classList.add('hidden');
+                document.getElementById('csvFileInput').value = '';
+                csvData = [];
+
+            } catch (error) {
+                console.error('Import error:', error);
+                alert('❌ Error importing items: ' + error.message);
+            }
+        }
+
+        // Initialize
+        function init() {
+            console.log('Initializing OneDrive Sync tracker...');
+            preorders = loadFromStorage();
+            console.log('Loaded preorders:', preorders.length, 'items');
+            loadLastSyncTime();
+            
+            // Check if this is a first-time user (no data)
+            if (preorders.length === 0) {
+                showFirstTimeUserMessage();
+            }
+            
+            render();
+            console.log('Render complete');
+
+            // Event listeners
+            document.getElementById('toggleFormBtn').addEventListener('click', toggleForm);
+            document.getElementById('cancelFormBtn').addEventListener('click', toggleForm);
+            document.getElementById('preorderForm').addEventListener('submit', handleFormSubmit);
+            document.getElementById('clearAllBtn').addEventListener('click', clearAllPreorders);
+            document.getElementById('addItemBtn').addEventListener('click', () => addItemToForm());
+            document.getElementById('searchInput').addEventListener('input', render);
+            document.getElementById('filterSelect').addEventListener('change', render);
+            document.getElementById('sortSelect').addEventListener('change', render);
+            
+            // CSV upload is handled inline with onchange="handleCSVUpload(event)" in the HTML
+
+            // Update statuses every minute
+            setInterval(updateStatuses, 60000);
+            updateStatuses();
+        }
+
+        // Start the app when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
